@@ -324,6 +324,7 @@ fn pm_command(
     )
 }
 
+#[cfg(target_os = "windows")]
 fn quote_windows_arg(arg: &str) -> String {
     if arg.is_empty() {
         "\"\"".to_string()
