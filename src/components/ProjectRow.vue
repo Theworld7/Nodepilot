@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, reactive, nextTick, onMounted } from "vue"
+import { ref, reactive, nextTick, onMounted, onUnmounted } from "vue"
 import { invoke } from "@tauri-apps/api/core"
+import { listen } from "@tauri-apps/api/event"
+import type { UnlistenFn } from "@tauri-apps/api/event"
 import { MessagePlugin } from "tdesign-vue-next"
 import type { ProjectInfo, GitBranches, GitBranchInfo } from "../types"
 
@@ -57,8 +59,65 @@ async function handleCheckout(branch: GitBranchInfo) {
   }
 }
 
-onMounted(() => {
+// ---- 项目打包 ----
+const packageDialogVisible = ref(false)
+const packaging = ref(false)
+const packageStage = ref("")
+let unlistenPackage: UnlistenFn | null = null
+
+const packageStageMap: Record<string, string> = {
+  installing: "正在安装依赖...",
+  building: "正在执行构建...",
+  packaging: "正在生成压缩包...",
+  installing_deps: "正在安装生产依赖...",
+  done: "打包完成",
+}
+
+async function startPackage(mode: "static" | "bundle") {
+  packageDialogVisible.value = false
+  packaging.value = true
+  packageStage.value = ""
+  try {
+    const result = await invoke<{ zip_path: string; native_modules: string[] }>(
+      "package_project",
+      { path: props.project.path, mode },
+    )
+    const nativeCount = result.native_modules?.length ?? 0
+    const nativeNote =
+      nativeCount > 0
+        ? `（含 ${nativeCount} 个当前平台原生模块，无法在其他系统运行）`
+        : ""
+    MessagePlugin.success({
+      content: `打包完成${nativeNote}：${result.zip_path}`,
+      duration: 8000,
+    })
+  } catch (e: unknown) {
+    const msg =
+      typeof e === "string"
+        ? e
+        : (e as { message?: string })?.message ?? String(e)
+    MessagePlugin.error(`打包失败：${msg}`)
+  } finally {
+    packaging.value = false
+    packageStage.value = ""
+  }
+}
+
+onMounted(async () => {
   loadBranches()
+  unlistenPackage = await listen<{
+    path: string
+    stage: string
+    percent: number
+  }>("package_progress", (event) => {
+    if (event.payload.path !== props.project.path || !packaging.value) return
+    packageStage.value =
+      packageStageMap[event.payload.stage] || event.payload.stage
+  })
+})
+
+onUnmounted(() => {
+  if (unlistenPackage) unlistenPackage()
 })
 
 const emit = defineEmits<{
@@ -120,6 +179,8 @@ const formData = reactive({
   customScriptName: "",
   prefixInput: "",
   customCommand: "",
+  buildScript: "",
+  outputDir: "",
 })
 const loadingScripts = ref(false)
 
@@ -130,6 +191,8 @@ async function openSettings() {
   formData.customScriptName = ""
   formData.prefixInput = ""
   formData.customCommand = ""
+  formData.buildScript = ""
+  formData.outputDir = ""
 
   try {
     const pkg = await invoke<{ scripts?: Record<string, string> }>("read_package_json", {
@@ -167,6 +230,12 @@ async function openSettings() {
   if (props.project.start_command) {
     formData.customCommand = props.project.start_command
   }
+  if (props.project.build_script) {
+    formData.buildScript = props.project.build_script
+  }
+  if (props.project.output_dir) {
+    formData.outputDir = props.project.output_dir
+  }
 
   loadingScripts.value = false
   showSettings.value = true
@@ -177,6 +246,8 @@ async function saveSettings() {
   const script = (formData.selectedScript ?? "").trim() || (formData.customScriptName ?? "").trim() || null
   const prefix = (formData.prefixInput ?? "").trim() || null
   const startCommand = (formData.customCommand ?? "").trim() || null
+  const buildScript = (formData.buildScript ?? "").trim() || null
+  const outputDir = (formData.outputDir ?? "").trim() || null
   try {
     await invoke("update_project_config", {
       version: props.project.version,
@@ -184,6 +255,8 @@ async function saveSettings() {
       defaultScript: script,
       commandPrefix: prefix,
       startCommand,
+      buildScript,
+      outputDir,
     })
     emit("updateConfig")
   } catch (e: unknown) {
@@ -272,8 +345,19 @@ function cancelSettings() {
         </div>
       </div>
 
-      <!-- 右侧：启动 / 停止 / 删除按钮 -->
+      <!-- 右侧：打包 / 启动 / 停止 / 删除按钮 -->
       <div class="row-actions">
+        <t-button
+          v-if="!starting"
+          shape="circle"
+          variant="text"
+          :disabled="packaging"
+          :title="packaging ? packageStage || '打包中...' : '打包'"
+          @click.stop="packageDialogVisible = true"
+        >
+          <LoadingSpinner v-if="packaging" />
+          <DownloadIcon v-else />
+        </t-button>
         <t-button
           v-if="!running && !starting"
           shape="circle"
@@ -326,6 +410,33 @@ function cancelSettings() {
         </t-button>
       </div>
     </div>
+
+    <!-- 打包模式选择 -->
+    <t-dialog
+      v-model:visible="packageDialogVisible"
+      header="项目打包"
+      width="360px"
+      :footer="false"
+    >
+      <div class="package-dialog">
+        <div class="package-hint">
+          选择打包产物类型，将使用该项目绑定的 Node.js
+          版本执行依赖安装与构建。
+        </div>
+        <div class="package-options">
+          <t-button variant="outline" @click="startPackage('static')">
+            静态产物 zip
+          </t-button>
+          <t-button variant="outline" @click="startPackage('bundle')">
+            含依赖可部署包
+          </t-button>
+        </div>
+        <div class="package-hint package-hint--sub">
+          静态产物仅包含构建输出目录（默认 dist）；可部署包额外包含
+          package.json、锁文件与生产依赖。
+        </div>
+      </div>
+    </t-dialog>
 
     <!-- 项目设置 Drawer -->
     <t-drawer
@@ -411,6 +522,22 @@ function cancelSettings() {
               设置后 ▶ 将原样执行该命令（在项目目录下），并优先于「默认执行命令 + 命令前缀」
             </div>
           </template>
+        </t-form-item>
+
+        <t-form-item label="构建脚本" name="buildScript">
+          <t-input
+            v-model="formData.buildScript"
+            placeholder="可选，默认 build"
+            clearable
+          />
+        </t-form-item>
+
+        <t-form-item label="构建输出目录" name="outputDir">
+          <t-input
+            v-model="formData.outputDir"
+            placeholder="可选，默认 dist"
+            clearable
+          />
         </t-form-item>
       </t-form>
 
@@ -655,5 +782,28 @@ function cancelSettings() {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* 打包对话框 */
+.package-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.package-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.package-hint {
+  font-size: 12px;
+  color: var(--text-light);
+  line-height: 1.5;
+}
+
+.package-hint--sub {
+  font-size: 11px;
 }
 </style>

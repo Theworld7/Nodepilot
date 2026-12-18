@@ -15,6 +15,8 @@ export interface ProjectInfo {
   default_script?: string | null
   command_prefix?: string | null
   start_command?: string | null
+  build_script?: string | null
+  output_dir?: string | null
 }
 
 export interface ProjectConfig {

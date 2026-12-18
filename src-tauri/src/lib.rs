@@ -3,6 +3,7 @@ mod commands;
 mod env_setup;
 mod error;
 mod fs;
+mod packager;
 mod tray;
 mod version;
 
@@ -96,6 +97,7 @@ pub fn run() {
             commands::detect_pm,
             commands::start_dev_server,
             commands::stop_dev_server,
+            commands::package_project,
             commands::get_dev_server_logs,
             commands::clear_dev_server_logs,
             commands::get_running_servers,
