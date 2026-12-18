@@ -14,7 +14,7 @@
     "windows": [
       {
         "title": "Nodepilot",
-        "width": 375,
+        "width": 500,
         "height": 667,
         "resizable": false,
         "fullscreen": false,

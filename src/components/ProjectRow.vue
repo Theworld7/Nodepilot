@@ -64,6 +64,7 @@ onMounted(() => {
 const emit = defineEmits<{
   start: [project: ProjectInfo]
   stop: [project: ProjectInfo]
+  restart: [project: ProjectInfo]
   openLog: [project: ProjectInfo]
   unbind: [project: ProjectInfo]
   updateName: [project: ProjectInfo, newName: string]
@@ -297,6 +298,13 @@ function cancelSettings() {
             @click.stop="emit('openLog', project)"
           >
             <CodeIcon />
+          </t-button>
+          <t-button
+            shape="circle"
+            variant="text"
+            @click.stop="emit('restart', project)"
+          >
+            <RefreshIcon />
           </t-button>
           <t-button
             shape="circle"
