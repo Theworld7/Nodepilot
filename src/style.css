@@ -1,55 +1,125 @@
 :root {
-  /* Surface & background palette */
-  --bg: #ffffffad;
-  --surface: #f7f7f7;
-  --surface-alt: #fff;
-  --code-bg: #f4f3ec;
-  --input-bg: #e5e5e5;
+  /* 画布与表面 */
+  --bg: #f3f0e8;
+  --surface: #fbf9f4;
+  --surface-alt: #f6f3ec;
+  --surface-raised: #ffffff;
+  --code-bg: #ede9de;
+  --input-bg: #ece8de;
 
-  /* Text palette */
-  --text: #6b6375;
-  --text-h: #08060d;
+  /* 文本 */
+  --text: #7a766b;
+  --text-light: #9a968b;
+  --text-h: #1d1c18;
 
-  /* Border */
-  --border: #e5e4e7;
+  /* 线条 */
+  --border: rgba(29, 28, 24, 0.09);
+  --border-strong: rgba(29, 28, 24, 0.16);
 
-  /* Radii */
+  /* 强调色：松墨绿 */
+  --accent: #1f6b4f;
+  --accent-hover: #185740;
+  --accent-soft: rgba(31, 107, 79, 0.1);
+  --accent-ring: rgba(31, 107, 79, 0.24);
+  --on-accent: #f4fff9;
+
+  /* 语义色 */
+  --warn: #a66a12;
+  --warn-soft: rgba(196, 132, 44, 0.14);
+  --danger: #c24a3a;
+  --danger-soft: rgba(194, 74, 58, 0.1);
+
+  /* 阴影与环境光 */
+  --shadow-card: 0 1px 2px rgba(28, 25, 18, 0.04), 0 16px 32px -22px rgba(28, 25, 18, 0.28);
+  --shadow-float: 0 2px 4px rgba(28, 25, 18, 0.05), 0 24px 48px -24px rgba(28, 25, 18, 0.3);
+  --glow-1: rgba(31, 107, 79, 0.1);
+  --glow-2: rgba(196, 132, 44, 0.08);
+
+  /* 圆角 */
   --radius: 26px;
   --radius-sm: 8px;
-  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 
-  /* Bridge tdesign-vue-next Design Tokens */
-  --brand: var(--td-brand-color, #0052d9);
-  --brand-active: var(--td-brand-color-active, #0034b5);
+  /* 字体 */
+  --font-sans: "Avenir Next", "SF Pro Display", "Segoe UI Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
 
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* 桥接 tdesign-vue-next 主题变量 */
+  --brand: var(--accent);
+  --brand-active: var(--accent-hover);
+  --td-brand-color: #1f6b4f;
+  --td-brand-color-hover: #26795c;
+  --td-brand-color-active: #185740;
+  --td-brand-color-focus: rgba(31, 107, 79, 0.16);
+  --td-brand-color-light: rgba(31, 107, 79, 0.08);
+  --td-radius-default: 10px;
+  --td-font-family: var(--font-sans);
+
+  font-family: var(--font-sans);
   font-size: 14px;
   color-scheme: light;
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Dark mode is controlled solely by the .dark class (set by useTheme).
-   Do NOT use @media (prefers-color-scheme) here — it would override the
-   user's explicit choice when it disagrees with the system theme. */
+/* 深色主题仅由 .dark 类控制（见 useTheme.ts），避免覆盖用户显式选择 */
 :root.dark {
-  --bg: #16171d;
-  --surface: #1e1e28;
-  --surface-alt: #16171d;
-  --code-bg: #252530;
-  --input-bg: #2a2a35;
-  --text: #9ca3af;
-  --text-h: #f3f4f6;
-  --border: #2e303a;
+  --bg: #101210;
+  --surface: #181b18;
+  --surface-alt: #131512;
+  --surface-raised: #1e221e;
+  --code-bg: #1b1f1b;
+  --input-bg: #242923;
 
-  --brand: var(--td-brand-color, #4582e6);
-  --brand-active: var(--td-brand-color-active, #699ef5);
+  --text: #989d91;
+  --text-light: #6f756a;
+  --text-h: #f2f1ea;
+
+  --border: rgba(242, 241, 234, 0.09);
+  --border-strong: rgba(242, 241, 234, 0.16);
+
+  --accent: #7fd3a8;
+  --accent-hover: #9be0bc;
+  --accent-soft: rgba(127, 211, 168, 0.12);
+  --accent-ring: rgba(127, 211, 168, 0.28);
+  --on-accent: #0f1a14;
+
+  --warn: #e0ae5e;
+  --warn-soft: rgba(224, 174, 94, 0.14);
+  --danger: #f08a78;
+  --danger-soft: rgba(240, 138, 120, 0.12);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 18px 40px -24px rgba(0, 0, 0, 0.85);
+  --shadow-float: 0 2px 4px rgba(0, 0, 0, 0.36), 0 28px 56px -26px rgba(0, 0, 0, 0.9);
+  --glow-1: rgba(127, 211, 168, 0.08);
+  --glow-2: rgba(224, 174, 94, 0.05);
+
+  --brand: var(--accent);
+  --brand-active: var(--accent-hover);
+  --td-brand-color: #7fd3a8;
+  --td-brand-color-hover: #9be0bc;
+  --td-brand-color-active: #6cc396;
+  --td-brand-color-focus: rgba(127, 211, 168, 0.2);
+  --td-brand-color-light: rgba(127, 211, 168, 0.12);
 
   color-scheme: dark;
 }
 
+html,
 body {
   margin: 0;
-  background: var(--bg);
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(120% 80% at 100% -10%, var(--glow-1) 0%, transparent 58%),
+    radial-gradient(100% 65% at -10% 110%, var(--glow-2) 0%, transparent 55%),
+    var(--bg);
+  background-attachment: fixed;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 #app {
@@ -58,12 +128,33 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  -webkit-font-smoothing: antialiased;
+  position: relative;
 }
 
-/* 全局滚动条 — 半透明毛玻璃风格 */
+/* 细颗粒纸质纹理，避免纯色背景的单调 */
+#app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+#app > * {
+  position: relative;
+  z-index: 1;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* 全局滚动条 — 细而克制 */
 ::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -71,20 +162,74 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.12);
-  border-radius: 2px;
+  background: rgba(29, 28, 24, 0.14);
+  border-radius: 999px;
   transition: background 0.2s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.22);
+  background: rgba(29, 28, 24, 0.26);
 }
 
 :root.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(242, 241, 234, 0.14);
 }
 
 :root.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(242, 241, 234, 0.26);
 }
 
+/* TDesign 弹层与表单统一到新主题 */
+.t-dialog {
+  border-radius: 20px !important;
+  background: var(--surface-raised) !important;
+  box-shadow: var(--shadow-float) !important;
+}
+
+.t-dialog__header {
+  color: var(--text-h) !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.01em;
+}
+
+.t-dialog__body {
+  color: var(--text) !important;
+}
+
+.t-drawer {
+  background: var(--surface-raised) !important;
+  border-radius: 24px 24px 0 0 !important;
+  box-shadow: var(--shadow-float) !important;
+}
+
+.t-drawer__header {
+  color: var(--text-h) !important;
+  font-weight: 650 !important;
+}
+
+.t-drawer__body {
+  color: var(--text) !important;
+}
+
+.t-popup__content {
+  border-radius: 14px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-raised) !important;
+  box-shadow: var(--shadow-float) !important;
+}
+
+.t-form__label {
+  color: var(--text) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

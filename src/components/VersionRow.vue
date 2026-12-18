@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, watch, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
@@ -23,14 +23,32 @@ const emit = defineEmits<{
 }>();
 
 const projects = ref<ProjectInfo[]>([]);
-const activePanels = ref<string[]>([]);
+const expanded = ref(false);
+let autoExpanded = false;
 const runningServers = ref<Set<string>>(new Set());
 const startingServers = ref<Set<string>>(new Set());
+
+function toggleExpand() {
+  if (projects.value.length === 0) return;
+  expanded.value = !expanded.value;
+}
+
+watch(
+  () => props.version.version,
+  () => {
+    autoExpanded = false;
+    expanded.value = false;
+  },
+);
 
 async function loadProjects() {
   try {
     const all = await invoke<ProjectInfo[]>("get_project_bindings");
     projects.value = all.filter((p) => p.version === props.version.version);
+    if (!autoExpanded && projects.value.length > 0) {
+      expanded.value = true;
+      autoExpanded = true;
+    }
   } catch (e) {
     console.error("load projects failed:", e);
   }
@@ -185,24 +203,11 @@ async function handleProjectBind() {
       path: selected,
     });
     await loadProjects();
-    activePanels.value = [props.version.version];
+    expanded.value = true;
+    autoExpanded = true;
   } catch (e) {
     console.error("bind project failed:", e);
   }
-}
-
-function getStatusLabel(v: NodeVersion): string {
-  if (v.active) return "使用中";
-  if (v.installed) return "已安装";
-  return "可安装";
-}
-
-function getStatusTheme(
-  v: NodeVersion,
-): "default" | "primary" | "success" | "warning" | "danger" {
-  if (v.active) return "success";
-  if (v.installed) return "primary";
-  return "default";
 }
 
 let unlistenStatus: UnlistenFn | null = null;
@@ -239,158 +244,355 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- 单条版本条目，包裹在折叠面板中；折叠内容展示绑定到该版本的项目列表 -->
-  <div class="version-row" :class="{ 'no-projects': projects.length === 0 }">
-    <t-collapse
-      v-model="activePanels"
-      :borderless="true"
-      expand-icon-placement="right"
-    >
-      <t-collapse-panel
-        :value="version.version"
-        expand-icon-placement="right"
-        borderless
-      >
-        <!-- 折叠面板头部：版本号 + LTS 标签 + 状态标签 + 发布日期 -->
-        <template #header>
-          <div
-            class="row-content"
-            @click.stop="
-              version.installed && !version.active
-                ? emit('activate', version)
-                : undefined
-            "
-          >
-            <!-- 第一行：版本号 + 标签行 -->
-            <div class="row-tags">
-              <span class="version-name">{{ version.version }}</span>
-              <!-- LTS 版本标记 -->
-              <t-tag v-if="version.lts" theme="warning" size="small">LTS</t-tag>
-              <!-- 状态标签：使用中 / 已安装 / 可安装 -->
-              <t-tag :theme="getStatusTheme(version)" size="small">
-                {{ getStatusLabel(version) }}
-              </t-tag>
-            </div>
-            <!-- 第二行：发布日期 -->
-            <div class="row-date">{{ version.date }}</div>
-          </div>
-        </template>
-        <!-- 头部右侧插槽（箭头图标左侧）：操作按钮区域 -->
-        <template #headerRightContent>
-          <div class="row-actions">
-            <!-- 已安装状态：项目绑定按钮始终显示 -->
-            <template v-if="version.installed">
-              <!-- 项目绑定：将当前 Node 版本关联到项目目录 -->
-              <t-button
-                variant="text"
-                shape="circle"
-                @click.stop="handleProjectBind"
-              >
-                <Folder1Icon />
-              </t-button>
-              <!-- 未激活时额外显示激活 / 删除按钮 -->
-              <template v-if="!version.active">
-                <t-button
-                  theme="primary"
-                  variant="text"
-                  shape="circle"
-                  @click.stop="emit('activate', version)"
-                >
-                  <CheckCircleIcon />
-                </t-button>
-                <t-button
-                  theme="danger"
-                  variant="text"
-                  shape="circle"
-                  :disabled="deleting"
-                  @click.stop="emit('delete', version)"
-                >
-                  <LoadingSpinner v-if="deleting" />
-                  <DeleteIcon v-else />
-                </t-button>
-              </template>
-            </template>
-            <!-- 未安装 → 下载 -->
-            <t-button
-              v-else
-              variant="text"
-              shape="circle"
-              :disabled="installing"
-              @click.stop="emit('install', version)"
-            >
-              <LoadingSpinner v-if="installing" />
-              <DownloadIcon v-else />
-            </t-button>
-          </div>
-        </template>
-        <!-- 折叠面板内容：绑定到该版本的项目列表 -->
-        <div v-if="projects.length" class="panel-projects">
-          <ProjectRow
-            v-for="p in projects"
-            :key="p.path"
-            :project="p"
-            :running="runningServers.has(p.path)"
-            :starting="startingServers.has(p.path)"
-            @start="handleStart"
-            @stop="handleStop"
-            @restart="handleRestart"
-            @open-log="handleOpenLog"
-            @unbind="handleUnbind"
-            @update-name="handleUpdateName"
-            @update-config="loadProjects"
-          />
+  <article
+    class="version-card"
+    :class="{
+      'is-active': version.active,
+      'is-installed': version.installed,
+      'is-expanded': expanded && projects.length > 0,
+    }"
+  >
+    <div class="version-head">
+      <div class="version-main" @click="toggleExpand">
+        <div class="version-line">
+          <span class="version-name">{{ version.version }}</span>
+          <span v-if="version.active" class="status-pill status-pill--active">
+            <span class="status-dot"></span>
+            使用中
+          </span>
+          <span v-else-if="version.installed" class="status-pill">已安装</span>
+          <span v-else class="status-pill status-pill--muted">可安装</span>
+          <span v-if="version.lts" class="badge-lts">LTS</span>
         </div>
-      </t-collapse-panel>
-    </t-collapse>
-  </div>
+        <span class="version-date">{{ version.date }}</span>
+      </div>
+
+      <div class="version-actions">
+        <template v-if="version.installed">
+          <t-button
+            class="ghost-btn"
+            shape="circle"
+            variant="text"
+            title="绑定项目"
+            @click.stop="handleProjectBind"
+          >
+            <Folder1Icon />
+          </t-button>
+          <template v-if="!version.active">
+            <t-button
+              class="ghost-btn ghost-btn--accent"
+              shape="circle"
+              variant="text"
+              title="设为使用中"
+              @click.stop="emit('activate', version)"
+            >
+              <CheckCircleIcon />
+            </t-button>
+            <t-button
+              class="ghost-btn ghost-btn--danger"
+              shape="circle"
+              variant="text"
+              title="删除版本"
+              :disabled="deleting"
+              @click.stop="emit('delete', version)"
+            >
+              <LoadingSpinner v-if="deleting" />
+              <DeleteIcon v-else />
+            </t-button>
+          </template>
+        </template>
+        <t-button
+          v-else
+          class="ghost-btn ghost-btn--accent"
+          shape="circle"
+          variant="text"
+          title="安装版本"
+          :disabled="installing"
+          @click.stop="emit('install', version)"
+        >
+          <LoadingSpinner v-if="installing" />
+          <DownloadIcon v-else />
+        </t-button>
+
+        <button
+          v-if="projects.length"
+          class="expand-btn"
+          :class="{ 'is-open': expanded }"
+          :aria-expanded="expanded"
+          title="展开项目"
+          @click.stop="toggleExpand"
+        >
+          <span class="project-count">{{ projects.length }}</span>
+          <ChevronDownIcon class="expand-icon" />
+        </button>
+      </div>
+    </div>
+
+    <div
+      v-if="projects.length"
+      class="project-list"
+      :class="{ 'is-open': expanded }"
+    >
+      <div class="project-list-inner">
+        <ProjectRow
+          v-for="p in projects"
+          :key="p.path"
+          :project="p"
+          :running="runningServers.has(p.path)"
+          :starting="startingServers.has(p.path)"
+          @start="handleStart"
+          @stop="handleStop"
+          @restart="handleRestart"
+          @open-log="handleOpenLog"
+          @unbind="handleUnbind"
+          @update-name="handleUpdateName"
+          @update-config="loadProjects"
+        />
+      </div>
+    </div>
+  </article>
 </template>
 
 <style scoped>
-.version-row :deep(.t-collapse-panel) {
-  background: transparent;
+.version-card {
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  animation: card-in 0.32s ease both;
 }
 
-.version-row.no-projects :deep(.t-collapse-panel__icon) {
-  display: none;
+.version-card:nth-child(2) {
+  animation-delay: 0.03s;
+}
+.version-card:nth-child(3) {
+  animation-delay: 0.06s;
+}
+.version-card:nth-child(4) {
+  animation-delay: 0.09s;
+}
+.version-card:nth-child(5) {
+  animation-delay: 0.12s;
 }
 
-.row-content {
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.version-card:hover {
+  border-color: var(--border-strong);
+}
+
+.version-card.is-active {
+  background: linear-gradient(
+    135deg,
+    var(--accent-soft) 0%,
+    var(--surface-raised) 58%
+  );
+  border-color: var(--accent-ring);
+  box-shadow: inset 3px 0 0 var(--accent), var(--shadow-card);
+}
+
+.version-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 12px 14px;
+}
+
+.version-main {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  cursor: default;
+}
+
+.version-main:has(+ .version-actions .expand-btn),
+.version-card.is-expanded .version-main {
+  cursor: pointer;
+}
+
+.version-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
   min-width: 0;
 }
 
-.row-tags {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.row-date {
-  font-size: 12px;
-  color: var(--text);
-}
-
-.row-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .version-name {
-  font-size: 14px;
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--text-h);
   white-space: nowrap;
 }
 
-.version-row :deep(.t-collapse-panel__content) {
-  padding: 0;
+.version-date {
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
 }
 
-.panel-projects {
+/* 状态标签 */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text);
+  background: var(--code-bg);
+  white-space: nowrap;
+}
+
+.status-pill--active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.status-pill--muted {
+  color: var(--text-light);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.status-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.badge-lts {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--warn);
+  background: var(--warn-soft);
+  white-space: nowrap;
+}
+
+/* 操作区 */
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.ghost-btn {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  color: var(--text) !important;
+  opacity: 0.72;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease !important;
+}
+
+.version-card:hover .ghost-btn,
+.version-card.is-active .ghost-btn {
+  opacity: 1;
+}
+
+.ghost-btn:hover {
+  opacity: 1;
+  background: var(--code-bg) !important;
+  color: var(--text-h) !important;
+}
+
+.ghost-btn--accent:hover {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+.ghost-btn--danger:hover {
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+}
+
+.expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 24px;
+  padding: 0 5px 0 7px;
+  margin-left: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.expand-btn:hover {
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+.expand-btn.is-open {
+  border-color: var(--accent-ring);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.project-count {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.expand-icon {
+  font-size: 11px;
+  transition: transform 0.2s ease;
+}
+
+.expand-btn.is-open .expand-icon {
+  transform: rotate(180deg);
+}
+
+/* 项目折叠区 */
+.project-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.24s ease;
+}
+
+.project-list.is-open {
+  grid-template-rows: 1fr;
+}
+
+.project-list-inner {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px;
+  transition: padding 0.24s ease;
+}
+
+.project-list.is-open .project-list-inner {
+  padding: 10px 12px 12px;
   border-top: 1px solid var(--border);
-  padding: 8px 0;
 }
 </style>

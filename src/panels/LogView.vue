@@ -386,10 +386,10 @@ watch(logs, () => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #1e1e1e;
-  color: #d4d4d4;
-  font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
-  font-size: 13px;
+  background: #111411;
+  color: #d6d8cf;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 
   /* ANSI 标准 16 色（针对暗色终端调优） */
   --ansi-0: #000000;
@@ -415,20 +415,22 @@ watch(logs, () => {
 .log-header {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 16px;
-  height: 56px;
-  background: #252526;
-  border-bottom: 1px solid #333;
+  gap: 4px;
+  padding: 11px 16px 10px;
+  height: 62px;
+  background: #181c18;
+  border-bottom: 1px solid rgba(242, 241, 234, 0.08);
   flex-shrink: 0;
   box-sizing: border-box;
 }
 
 .log-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 650;
   line-height: 18px;
-  color: #e0e0e0;
+  letter-spacing: -0.01em;
+  color: #f2f1ea;
 }
 
 .log-header-row {
@@ -439,9 +441,9 @@ watch(logs, () => {
 }
 
 .log-path {
-  font-size: 11px;
+  font-size: 10px;
   line-height: 20px;
-  color: #888;
+  color: #7f8579;
   /* 始终占据空间，避免按钮出现时路径被挤宽导致视觉抖动 */
   flex: 1;
   min-width: 0;
@@ -467,12 +469,15 @@ watch(logs, () => {
 .log-body {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 0;
+  padding: 10px 0;
+  background: #111411;
 }
 
 .log-empty {
-  padding: 16px;
-  color: #666;
+  padding: 24px 16px;
+  color: #656b61;
+  font-family: var(--font-sans);
+  font-size: 12px;
   text-align: center;
 }
 
@@ -489,15 +494,15 @@ watch(logs, () => {
 }
 
 .log-line:hover {
-  background: #2a2a2a;
+  background: rgba(242, 241, 234, 0.04);
 }
 
 .log-line-selected {
-  background: #094771;
+  background: rgba(127, 211, 168, 0.13);
 }
 
 .log-line-selected:hover {
-  background: #0b5590;
+  background: rgba(127, 211, 168, 0.18);
 }
 
 /* checkbox 槽位：始终渲染，固定 20px 宽，checkbox 右对齐，margin-right 独立控制与行号的间距 */
@@ -530,7 +535,7 @@ watch(logs, () => {
   min-width: 1.5em;
   text-align: right;
   padding-right: 12px;
-  color: #555;
+  color: #4e544b;
   user-select: none;
   flex-shrink: 0;
 }
@@ -548,7 +553,7 @@ watch(logs, () => {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-all;
-  color: #d4d4d4;
+  color: #d6d8cf;
 }
 
 /* 日志中的可点击链接。
@@ -566,14 +571,15 @@ watch(logs, () => {
 
 /* 暗色背景下的按钮文字强制浅色 */
 .log-header-actions :deep(.t-button) {
-  color: #d4d4d4;
+  color: #b5bbaf;
+  border-radius: 999px;
 }
 
 /* hover 使用暗色友好的半透明背景，替代默认亮色背景 */
 .log-header-actions :deep(.t-button:hover),
 .log-header-actions :deep(.t-button--variant-text:hover) {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
+  color: #f2f1ea;
+  background: rgba(127, 211, 168, 0.12);
 }
 
 /* 点击按压态同样适配暗色 */
