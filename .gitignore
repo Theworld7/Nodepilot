@@ -35,3 +35,6 @@ src-tauri/gen/
 
 # 工具生成的临时文件
 _tmp_*
+
+# 本地构建的 Windows 安装包
+Nodepilot_*-setup.exe
