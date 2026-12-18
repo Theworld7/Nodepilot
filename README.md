@@ -213,6 +213,7 @@ pnpm tauri build
 - [ADR-0005](docs/adr/0005-tdesign-desktop-migration.md) — 使用 TDesign 组件库替代自定义 UI
 - [ADR-0006](docs/adr/0006-git-branch-switching.md) — 项目行内 Git 分支切换
 - [ADR-0008](docs/adr/0008-single-instance.md) — 单实例运行，重复启动聚焦已有窗口
+- [ADR-0009](docs/adr/0009-project-packaging.md) — 应用内统一项目打包，消除 Windows/macOS 依赖差异
 
 ## 🤝 贡献
 

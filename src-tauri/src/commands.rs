@@ -134,6 +134,10 @@ pub struct ProjectBinding {
     pub command_prefix: Option<String>,
     #[serde(default)]
     pub start_command: Option<String>,
+    #[serde(default)]
+    pub build_script: Option<String>,
+    #[serde(default)]
+    pub output_dir: Option<String>,
 }
 
 struct TauriEventSink<'a> {
@@ -353,6 +357,8 @@ pub fn bind_project(
         default_script: None,
         command_prefix: None,
         start_command: None,
+        build_script: None,
+        output_dir: None,
     });
     let data =
         serde_json::to_string_pretty(&projects).map_err(|e| AppError::Config(e.to_string()))?;
@@ -415,12 +421,16 @@ pub fn update_project_config(
     default_script: Option<String>,
     command_prefix: Option<String>,
     start_command: Option<String>,
+    build_script: Option<String>,
+    output_dir: Option<String>,
 ) -> Result<(), AppError> {
     let mut projects = read_projects(&state.projects_path);
     if let Some(p) = projects.iter_mut().find(|p| p.version == version && p.path == path) {
         p.default_script = default_script;
         p.command_prefix = command_prefix;
         p.start_command = start_command;
+        p.build_script = build_script;
+        p.output_dir = output_dir;
     } else {
         return Err(AppError::NotFound("project binding not found".to_string()));
     }
@@ -437,7 +447,60 @@ pub struct PackageJson {
     pub scripts: Option<HashMap<String, String>>,
 }
 
-fn detect_package_manager(project_dir: &PathBuf) -> &'static str {
+/// 解析项目绑定 Node 版本对应的可执行目录。
+/// macOS/Linux 为 `<版本>/bin`；Windows 的 node.exe/npm.cmd 在版本目录根部。
+pub(crate) fn resolve_node_bin_dir(
+    nodepilot_dir: &PathBuf,
+    project_version: Option<&str>,
+) -> PathBuf {
+    let versions_dir = nodepilot_dir.join("versions");
+    let specific = project_version.map(|v| versions_dir.join(v));
+    let base = match specific {
+        Some(dir) if dir.exists() => dir,
+        _ => nodepilot_dir.join("current"),
+    };
+    #[cfg(windows)]
+    {
+        base
+    }
+    #[cfg(not(windows))]
+    {
+        base.join("bin")
+    }
+}
+
+/// 构造子进程 PATH：注入 nodepilot 管理的 Node bin 与常见开发工具路径。
+pub(crate) fn build_process_path(nodepilot_bin: &PathBuf) -> String {
+    let path_sep = if cfg!(windows) { ";" } else { ":" };
+    let existing_path = std::env::var("PATH").unwrap_or_default();
+    let home = dirs::home_dir().unwrap_or_default();
+    let extra_paths = [
+        home.join(".cargo/bin"),
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/opt/homebrew/sbin"),
+        PathBuf::from("/usr/local/bin"),
+        PathBuf::from("/usr/local/sbin"),
+    ];
+    let extra = extra_paths
+        .iter()
+        .filter(|p| p.exists())
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(path_sep);
+
+    if extra.is_empty() {
+        format!("{}{path_sep}{}", nodepilot_bin.display(), existing_path)
+    } else {
+        format!(
+            "{}{path_sep}{}{path_sep}{}",
+            nodepilot_bin.display(),
+            extra,
+            existing_path
+        )
+    }
+}
+
+pub(crate) fn detect_package_manager(project_dir: &PathBuf) -> &'static str {
     let pnpm = project_dir.join("pnpm-lock.yaml");
     let yarn = project_dir.join("yarn.lock");
     if pnpm.exists() {
@@ -469,7 +532,7 @@ pub fn detect_pm(path: String) -> String {
 /// 向日志缓冲追加一行并推送到前端日志窗口。
 /// 诊断信息（启动命令、spawn 失败原因、退出码）统一走这里——
 /// 进程秒退时没有任何 stdout/stderr，只有这些信息能说明原因。
-fn push_log(
+pub(crate) fn push_log(
     app: &AppHandle,
     buffers: &Arc<Mutex<HashMap<String, Vec<String>>>>,
     path: &str,
@@ -578,59 +641,9 @@ pub async fn start_dev_server(
         .iter()
         .find(|p| p.path == path)
         .map(|p| p.version.clone());
-    #[cfg(windows)]
-    let (path_sep, nodepilot_bin) = (";", {
-        let specific = state.nodepilot_dir.join("versions").join(
-            project_version.as_deref().unwrap_or("current"),
-        );
-        if specific.exists() {
-            specific
-        } else {
-            state.nodepilot_dir.join("current")
-        }
-    });
-    #[cfg(not(windows))]
-    let (path_sep, nodepilot_bin) = (":", {
-        let specific = state
-            .nodepilot_dir
-            .join("versions")
-            .join(project_version.as_deref().unwrap_or("current"))
-            .join("bin");
-        if specific.exists() {
-            specific
-        } else {
-            state.nodepilot_dir.join("current").join("bin")
-        }
-    });
-    let existing_path = std::env::var("PATH").unwrap_or_default();
-
-    // 注入常见开发工具路径，解决打包应用 PATH 受限问题
-    // 例如 tauri CLI 需要 cargo，Homebrew 工具等
-    let home = dirs::home_dir().unwrap_or_default();
-    let extra_paths = [
-        home.join(".cargo/bin"),
-        PathBuf::from("/opt/homebrew/bin"),
-        PathBuf::from("/opt/homebrew/sbin"),
-        PathBuf::from("/usr/local/bin"),
-        PathBuf::from("/usr/local/sbin"),
-    ];
-    let extra = extra_paths
-        .iter()
-        .filter(|p| p.exists())
-        .map(|p| p.display().to_string())
-        .collect::<Vec<_>>()
-        .join(path_sep);
-
-    let new_path = if extra.is_empty() {
-        format!("{}{path_sep}{}", nodepilot_bin.display(), existing_path)
-    } else {
-        format!(
-            "{}{path_sep}{}{path_sep}{}",
-            nodepilot_bin.display(),
-            extra,
-            existing_path
-        )
-    };
+    let nodepilot_bin = resolve_node_bin_dir(&state.nodepilot_dir, project_version.as_deref());
+    let new_path = build_process_path(&nodepilot_bin);
+    let path_sep = if cfg!(windows) { ";" } else { ":" };
 
     // stdin 必须设为 piped，而不是继承 Tauri 进程的 stdin。
     // 原因：macOS 上 script 使用 PTY 包装命令，当 script 的 stdin 读到 EOF（GUI 应用无交互式 stdin）
@@ -927,6 +940,34 @@ pub async fn stop_dev_server(
     }));
 
     Ok(())
+}
+
+#[tauri::command]
+pub async fn package_project(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    mode: String,
+) -> Result<crate::packager::PackageResult, AppError> {
+    let projects = read_projects(&state.projects_path);
+    let project = projects
+        .into_iter()
+        .find(|p| p.path == path)
+        .ok_or_else(|| AppError::NotFound("project binding not found".to_string()))?;
+    let mode = crate::packager::PackageMode::parse(&mode)?;
+    let nodepilot_bin = resolve_node_bin_dir(&state.nodepilot_dir, Some(&project.version));
+    let new_path = build_process_path(&nodepilot_bin);
+
+    crate::packager::package_project(
+        &app,
+        &project,
+        &state.nodepilot_dir,
+        &state.log_buffers,
+        &nodepilot_bin,
+        &new_path,
+        mode,
+    )
+    .await
 }
 
 #[tauri::command]

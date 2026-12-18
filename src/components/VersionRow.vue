@@ -91,6 +91,18 @@ async function handleStart(p: ProjectInfo) {
   }
 }
 
+async function handleRestart(p: ProjectInfo) {
+  try {
+    await invoke("stop_dev_server", { path: p.path });
+  } catch (e) {
+    console.error("stop dev server before restart failed:", e);
+  }
+  const next = new Set(runningServers.value);
+  next.delete(p.path);
+  runningServers.value = next;
+  await handleStart(p);
+}
+
 async function handleStop(p: ProjectInfo) {
   try {
     await invoke("stop_dev_server", { path: p.path });
@@ -321,6 +333,7 @@ onUnmounted(() => {
             :starting="startingServers.has(p.path)"
             @start="handleStart"
             @stop="handleStop"
+            @restart="handleRestart"
             @open-log="handleOpenLog"
             @unbind="handleUnbind"
             @update-name="handleUpdateName"

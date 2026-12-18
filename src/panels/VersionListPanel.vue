@@ -36,7 +36,8 @@ const filteredVersions = computed(() => {
     const major = searchValue.value.replace("v", "");
     list = list.filter((v) => v.version.startsWith(`v${major}`));
   }
-  return list;
+  // 使用中的版本置顶，其余保持原顺序
+  return [...list].sort((a, b) => Number(!!b.active) - Number(!!a.active));
 });
 
 // 删除确认对话框状态
